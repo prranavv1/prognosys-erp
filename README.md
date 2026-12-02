@@ -42,6 +42,8 @@ Apply [the Day 2 migration](supabase/migrations/202612020002_engagements.sql) in
 
 ### Day 2 acceptance
 
+**Passed on 2 December 2026.** The project owner confirmed the signed-in browser checklist below, including customer and site persistence, distinct job numbers, job search and updates, and assignment-based access. The live checks independently confirmed that Supabase Auth responded, the engagements view denied anonymous reads, and protected routes redirected signed-out visitors.
+
 1. Sign in as `manager@example.test` and open **Customers**. Add a fictional customer, select **Manage**, and add a site. Edit both names and confirm that the directory shows the changes. Sites stay linked to their original customer.
 2. Open **Jobs → New job**. Choose the new customer and site, select **Service**, enter a start date, and assign Jordan Demo as lead engineer. Create the job and note the number on the confirmation screen. Create a second job at the same site and confirm it has a different number.
 3. Search **Jobs** by the first job number, by customer name, and by site name. Open the first job, set **Work status** to **Job Completed** and **Report status** to **Report In Review**, and save. Confirm the first job moves out of **Active**, appears in **All jobs**, and retains both statuses when you reopen it after a refresh.
