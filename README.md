@@ -35,3 +35,16 @@ from auth.users where email = 'engineer@example.test';
 - Open **Jobs** as the manager and record the two demo job numbers. Open **My jobs** as the engineer and confirm it shows only the assigned job. Reload, sign out, and sign in again to check persistence.
 - As the engineer, open `/workspace/finance/invoices` and confirm the app shows a page-not-found response.
 - The initial migration enables read access for the routes above. App writes and file uploads are introduced with their workflows on later days.
+
+## Day 2
+
+Apply [the Day 2 migration](supabase/migrations/202612020002_engagements.sql) in the same development project's SQL Editor. Run the file once, after the Day 1 foundation. It keeps existing records and adds management-only writes for customers, sites, and jobs.
+
+### Day 2 acceptance
+
+1. Sign in as `manager@example.test` and open **Customers**. Add a fictional customer, select **Manage**, and add a site. Edit both names and confirm that the directory shows the changes. Sites stay linked to their original customer.
+2. Open **Jobs → New job**. Choose the new customer and site, select **Service**, enter a start date, and assign Jordan Demo as lead engineer. Create the job and note the number on the confirmation screen. Create a second job at the same site and confirm it has a different number.
+3. Search **Jobs** by the first job number, by customer name, and by site name. Open the first job, set **Work status** to **Job Completed** and **Report status** to **Report In Review**, and save. Confirm the first job moves out of **Active**, appears in **All jobs**, and retains both statuses when you reopen it after a refresh.
+4. Sign out and sign in as `engineer@example.test`. Confirm **My jobs** shows the assigned job and that **Customers** and management job editing remain unavailable. To check direct access, open the first job's management edit URL saved in step 3 and confirm you get a page-not-found screen.
+
+The migration passed local PostgreSQL checks over Day 1 data for customer and site edits, unique job numbers, reopening edited jobs, search, active filtering, audit records, date validation, and engineer access boundaries. Live browser acceptance requires the migration and the two development accounts.

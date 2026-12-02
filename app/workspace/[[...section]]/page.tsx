@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { signOut } from "../../login/actions";
 import { createClient } from "../../../lib/supabase";
+import { CustomerDirectory, Engagements, JobEditor } from "../operations-pages";
 
 const management = [
   ["overview", "Overview"], ["jobs", "Jobs"], ["customers", "Customers"], ["people", "People"],
@@ -14,7 +15,7 @@ const engineering = [["my-jobs", "My jobs"], ["documents", "Documents"], ["profi
 
 export default async function Workspace({ params, searchParams }: {
   params: Promise<{ section?: string[] }>;
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; q?: string; view?: string; page?: string; saved?: string }>;
 }) {
   const supabase = await createClient();
   if (!supabase) redirect("/login");
@@ -36,10 +37,14 @@ export default async function Workspace({ params, searchParams }: {
   const routes = profile.role === "admin" ? management : engineering;
   const { section } = await params;
   const selected = section?.join("/") ?? routes[0][0];
-  const page = routes.find(([path]) => path === selected);
+  const operationsRoot = profile.role === "admin" && (section?.[0] === "jobs" || section?.[0] === "customers")
+    ? section[0] : null;
+  const page = routes.find(([path]) => path === (operationsRoot ?? selected));
   if (!page) notFound();
+  if (operationsRoot === "jobs" && section && section.length > 2) notFound();
+  const query = await searchParams;
 
-  const showsJobs = selected === "my-jobs" || selected === "jobs";
+  const showsJobs = selected === "my-jobs";
   const jobs = showsJobs
     ? await supabase.from("jobs").select("id, job_number, start_date, work_status, report_status")
       .order("start_date", { ascending: false }).limit(50)
@@ -51,7 +56,7 @@ export default async function Workspace({ params, searchParams }: {
         <div className="mb-5 text-lg font-semibold">Prognosys</div>
         <nav aria-label="Workspace" className="flex flex-wrap gap-1 md:grid">
           {routes.map(([path, label]) => (
-            <Link key={path} href={`/workspace/${path}`} aria-current={path === selected ? "page" : undefined}
+            <Link key={path} href={`/workspace/${path}`} aria-current={path === page[0] ? "page" : undefined}
               className="rounded-md px-3 py-2 text-sm hover:bg-slate-100 aria-[current=page]:bg-indigo-50 aria-[current=page]:font-semibold aria-[current=page]:text-indigo-800">
               {label}
             </Link>
@@ -66,8 +71,13 @@ export default async function Workspace({ params, searchParams }: {
             <button className="rounded-lg border border-slate-300 bg-white px-3 py-2 hover:bg-slate-50">Sign out</button>
           </form>
         </header>
-        {(await searchParams).error === "signout" && <p role="alert">Sign-out failed. Please try again.</p>}
-        <section className="rounded-xl border border-slate-200 bg-white p-6 text-slate-600">
+        {query.error === "signout" && <p role="alert" className="mb-4 text-red-800">Sign-out failed. Please try again.</p>}
+        {operationsRoot === "customers" ? (
+          <CustomerDirectory db={supabase} segments={section?.slice(1) ?? []} query={query} />
+        ) : operationsRoot === "jobs" ? (
+          section?.[1] ? <JobEditor key={section[1]} db={supabase} keyValue={section[1]} query={query} />
+            : <Engagements db={supabase} query={query} />
+        ) : <section className="rounded-xl border border-slate-200 bg-white p-6 text-slate-600">
           {jobs ? (
             jobs.error ? <p role="alert">Jobs could not be loaded. Please try again.</p>
               : jobs.data.length === 0 ? <p>No jobs to show yet.</p>
@@ -86,7 +96,7 @@ export default async function Workspace({ params, searchParams }: {
               <dt className="font-semibold">Work email</dt><dd>{auth.user.email}</dd>
             </dl>
           ) : "This section is scheduled for a later development day."}
-        </section>
+        </section>}
       </main>
     </div>
   );
