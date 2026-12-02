@@ -1,0 +1,12 @@
+@import "tailwindcss";
+
+body {
+  color: #17223a;
+  background: #f5f7fb;
+  font-family: system-ui, sans-serif;
+}
+
+:where(a, button, input):focus-visible {
+  outline: 3px solid #4f46e5;
+  outline-offset: 3px;
+}
