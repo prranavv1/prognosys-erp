@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { Suspense } from "react";
 import { signOut } from "../../login/actions";
 import { createClient } from "../../../lib/supabase";
 import { CustomerDirectory, Engagements, JobEditor } from "../operations-pages";
@@ -72,6 +73,7 @@ export default async function Workspace({ params, searchParams }: {
           </form>
         </header>
         {query.error === "signout" && <p role="alert" className="mb-4 text-red-800">Sign-out failed. Please try again.</p>}
+        <Suspense fallback={<p role="status" className="erp-panel text-slate-600">Loading workspace…</p>}>
         {operationsRoot === "customers" ? (
           <CustomerDirectory db={supabase} segments={section?.slice(1) ?? []} query={query} />
         ) : operationsRoot === "jobs" ? (
@@ -97,6 +99,7 @@ export default async function Workspace({ params, searchParams }: {
             </dl>
           ) : "This section is scheduled for a later development day."}
         </section>}
+        </Suspense>
       </main>
     </div>
   );
