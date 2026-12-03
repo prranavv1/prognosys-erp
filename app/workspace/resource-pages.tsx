@@ -12,17 +12,17 @@ type Asset = { id: number; asset_number: string; asset_type: string; available_l
 type Assignment = { id: number; job_id: number; asset_id: number; assigned_at: string; returned_at: string | null };
 type Engagement = { id: number; job_number: string; customer_name: string; site_name: string; lead_name: string | null; start_date: string; work_status: string };
 type ReportJob = { id: number; job_number: string; lead_engineer_id: string | null; work_status: string; report_status: string; report_finish_date: string | null; report_prepared_by: string | null; report_reviewed_by: string | null };
-type JobDocument = { id: number; job_id: number; original_file_name: string; category: string; file_size: number; uploaded_at: string; uploaded_by: string };
+export type JobDocument = { id: number; job_id: number; original_file_name: string; category: string; file_size: number; uploaded_at: string; uploaded_by: string };
 
 const assetColumns = "id,asset_number,asset_type,available_location";
 const assignmentColumns = "id,job_id,asset_id,assigned_at,returned_at";
-const documentColumns = "id,job_id,original_file_name,category,file_size,uploaded_at,uploaded_by";
+export const documentColumns = "id,job_id,original_file_name,category,file_size,uploaded_at,uploaded_by";
 const reportColumns = "id,job_number,lead_engineer_id,work_status,report_status,report_finish_date,report_prepared_by,report_reviewed_by";
 
 export function JobTabs({ jobNumber, active }: { jobNumber: string; active: string }) {
   const base = `/workspace/jobs/${jobNumber}`;
   return <nav aria-label="Job sections" className="mb-5 flex flex-wrap gap-2">
-    {[["overview", "Overview", base], ["resources", "Team & instruments", base + "/resources"], ["reports", "Reports & files", base + "/reports"]].map(([key, label, href]) =>
+    {[["overview", "Overview", base], ["resources", "Team & instruments", base + "/resources"], ["reports", "Reports & files", base + "/reports"], ["finance", "Finance", base + "/finance"]].map(([key, label, href]) =>
       <Link key={key} href={href} aria-current={active === key ? "page" : undefined} className={active === key ? "erp-tab-active" : "erp-secondary"}>{label}</Link>
     )}
   </nav>;
@@ -186,13 +186,18 @@ export async function JobResources({ db, jobNumber, saved }: { db: Database; job
   </div>;
 }
 
-function DocumentHistory({ documents, jobNumbers, uploaderNames }: { documents: JobDocument[]; jobNumbers?: Map<number, string>; uploaderNames?: Map<string, string> }) {
+const documentLabels: Record<string, string> = {
+  job_report: "Job report", job_support: "Supporting document", quote: "Quotation",
+  purchase_order: "Purchase order", invoice: "Invoice", invoice_support: "Invoice supporting document", receipt: "Expense receipt",
+};
+
+export function DocumentHistory({ documents, jobNumbers, uploaderNames }: { documents: JobDocument[]; jobNumbers?: Map<number, string>; uploaderNames?: Map<string, string> }) {
   if (!documents.length) return <p className="text-slate-600">No documents uploaded yet.</p>;
   return <ul className="divide-y divide-slate-200">
     {documents.map(doc => <li key={doc.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
       <div className="min-w-0 break-all">
         <p className="font-semibold">{doc.original_file_name}</p>
-        <p className="text-sm text-slate-600">{doc.category === "job_report" ? "Job report" : "Supporting document"}
+        <p className="text-sm text-slate-600">{documentLabels[doc.category] ?? "Document"}
           {jobNumbers?.has(doc.job_id) && ` · Job ${jobNumbers.get(doc.job_id)}`} · {Math.ceil(doc.file_size / 1024)} KB
           {" · "}{new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(new Date(doc.uploaded_at))}
           {uploaderNames?.has(doc.uploaded_by) && ` · ${uploaderNames.get(doc.uploaded_by)}`}

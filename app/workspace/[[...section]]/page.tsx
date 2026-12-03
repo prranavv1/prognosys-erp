@@ -5,6 +5,7 @@ import { signOut } from "../../login/actions";
 import { createClient } from "../../../lib/supabase";
 import { CustomerDirectory, Engagements, JobEditor } from "../operations-pages";
 import { DocumentDirectory, EngineerDirectory, Instruments, JobReports, JobResources, JobTabs } from "../resource-pages";
+import { Expenses, FinanceQueue, InvoiceDetail, InvoiceDirectory, JobFinance, type FinanceQuery } from "../finance-pages";
 
 const management = [
   ["overview", "Overview"], ["jobs", "Jobs"], ["customers", "Customers"], ["people", "People"],
@@ -17,7 +18,7 @@ const engineering = [["my-jobs", "My jobs"], ["documents", "Documents"], ["profi
 
 export default async function Workspace({ params, searchParams }: {
   params: Promise<{ section?: string[] }>;
-  searchParams: Promise<{ error?: string; q?: string; view?: string; page?: string; saved?: string }>;
+  searchParams: Promise<FinanceQuery & { error?: string; view?: string }>;
 }) {
   const supabase = await createClient();
   if (!supabase) redirect("/login");
@@ -42,12 +43,13 @@ export default async function Workspace({ params, searchParams }: {
   const manager = profile.role === "admin";
   const root = section?.[0];
   const operationsRoot = root && (manager ? ["jobs", "customers", "people", "instruments"].includes(root) : root === "my-jobs") ? root : null;
-  const page = routes.find(([path]) => path === (operationsRoot ?? selected));
+  const invoiceDetail = manager && root === "finance" && section?.[1] === "invoices" && section.length === 3;
+  const page = routes.find(([path]) => path === (invoiceDetail ? "finance/invoices" : operationsRoot ?? selected));
   if (!page) notFound();
   const jobNumber = section?.[1];
   const jobTab = section?.[2];
   if (operationsRoot === "jobs" && (section!.length > 3
-    || (jobTab && (jobNumber === "new" || !["resources", "reports"].includes(jobTab))))) notFound();
+    || (jobTab && (jobNumber === "new" || !["resources", "reports", "finance"].includes(jobTab))))) notFound();
   if (operationsRoot && ["people", "instruments", "my-jobs"].includes(operationsRoot) && section!.length > 2) notFound();
   const query = await searchParams;
 
@@ -91,8 +93,17 @@ export default async function Workspace({ params, searchParams }: {
             {jobNumber !== "new" && <JobTabs jobNumber={jobNumber} active={jobTab ?? "overview"} />}
             {jobTab === "resources" ? <JobResources db={supabase} jobNumber={jobNumber} saved={query.saved} />
               : jobTab === "reports" ? <JobReports db={supabase} jobNumber={jobNumber} manager saved={query.saved} />
+              : jobTab === "finance" ? <JobFinance db={supabase} jobNumber={jobNumber} saved={query.saved} />
               : <JobEditor key={jobNumber} db={supabase} keyValue={jobNumber} query={query} />}
           </> : <Engagements db={supabase} query={query} />
+        ) : invoiceDetail ? (
+          <InvoiceDetail db={supabase} id={section[2]} saved={query.saved} />
+        ) : selected === "finance/invoices" ? (
+          <InvoiceDirectory db={supabase} query={query} />
+        ) : selected === "finance/expenses" ? (
+          <Expenses db={supabase} query={query} />
+        ) : selected === "finance/receivables" || selected === "finance/pending-invoices" ? (
+          <FinanceQueue db={supabase} pending={selected === "finance/pending-invoices"} query={query} />
         ) : operationsRoot === "my-jobs" && jobNumber ? (
           <JobReports db={supabase} jobNumber={jobNumber} manager={false} saved={query.saved} />
         ) : selected === "documents" || selected === "reports/job-files" ? (

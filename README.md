@@ -66,3 +66,20 @@ Apply [the Day 3 migration](supabase/migrations/202612020003_resources_and_docum
 5. Copy the fictional job's engineer detail URL and its **Download** link. As the manager, remove the engineer's lead or supporting assignment. As that engineer, confirm the job and file disappear from **My jobs** and **Documents**. Open both copied URLs and confirm the app denies them. A signed-out visitor should also be unable to download the file. Restore the fictional assignment if you want to reuse it.
 
 Local PostgreSQL verification applied all three migrations and checked engineer edits, instrument allocation/return, duplicate allocation, document ownership and scope, metadata verification, discard and retry, report transitions, and access revocation. Live Storage file transfer and signed-in browser acceptance are tracked separately until the hosted migration and these checks run.
+
+## Day 4
+
+Apply [the Day 4 migration](supabase/migrations/202612030004_finance.sql) once in the development project's SQL Editor after Day 3. Use fictional test data. GST is the actual tax amount from the invoice. The application adds it to the net amount and derives paid status and outstanding balance from the payment records.
+
+### Day 4 acceptance
+
+**Passed on 3 December 2026.** The project owner confirmed the live finance workflows, including quote and PO storage, invoice and GST reconciliation, partial payments, expense receipts, and finance access rules. Job 2026004 was confirmed in the Pending Invoices workflow. Local decimal, permission and queue regression checks also passed.
+
+1. As the manager, use a fictional job with finish date filled in and **Work status** set to **Site Executed**. Open the job's **Finance** tab. Save a quote of ₹1,500.01, a quote number and date, and a PO number and date. Upload fictional PDF attachments for the quote and PO. Refresh and confirm you can download them.
+2. Open **Pending invoices** before creating an invoice. The job should appear under **Awaiting invoice** with its estimated quote and days since finish. Add a remark, refresh, and confirm it persists.
+3. Create an invoice on that job with net ₹1,000.05 and GST ₹180.01. Confirm gross ₹1,180.06. Use a fictional invoice date at least 60 days ago and a later due date that is still in the past if you want to exercise both aging counts. Attach a fictional invoice PDF. The job should leave **Awaiting invoice** and the issued invoice should appear in both queues.
+4. Record payments of ₹400.01 and ₹200.02, dated between invoice date and today. Confirm ₹600.03 received, ₹580.03 outstanding and **Partially Paid** after refresh. Try ₹580.04 and confirm it is rejected. Confirm **Receivables** shows the same outstanding amount, invoice age, and days overdue from the due date. Save an invoice remark in either queue and confirm it appears in the other. Record the remaining ₹580.03 and confirm the invoice is marked **Paid (Payment Done)** and drops out of both outstanding queues.
+5. Under **Expenses**, open the job, create two fictional expenses, edit one, and attach a PDF receipt. Refresh and download it to confirm persistence. Remove the other expense and confirm it disappears from the active list. Removed expenses and their receipts are retained for audit.
+6. Copy the job finance URL, invoice URL and receipt download link. Sign in as an engineer assigned to the job. Open each copied link and confirm access is denied. **My jobs** and engineering documents should still work for the assigned job.
+
+The local PostgreSQL checks cover the upgrade over Days 1–3, exact decimal balances, payment retry protection, overpayment rejection, queue changes, aging, financial attachment metadata and access rules. Signed-in browser workflows and live file transfers still require the hosted migration and acceptance checks above.

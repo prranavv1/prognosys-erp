@@ -10,7 +10,9 @@ const fileTypes = [
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 ];
 
-export function DocumentUpload({ jobId }: { jobId: number }) {
+type FinanceUpload = { parentId: number | null; categories: [string, string][] };
+
+export function DocumentUpload({ jobId, finance }: { jobId: number; finance?: FinanceUpload }) {
   const router = useRouter();
   const formElement = useRef<HTMLFormElement>(null);
   const [pending, setPending] = useState(false);
@@ -42,9 +44,12 @@ export function DocumentUpload({ jobId }: { jobId: number }) {
     setPending(true);
     setFeedback(undefined);
     try {
-      const reservation = await db.rpc("reserve_job_document", {
+      const details = {
         target: jobId, kind: form.get("category"), filename: file.name, mime: file.type, bytes: file.size,
-      });
+      };
+      const reservation = finance
+        ? await db.rpc("reserve_finance_document", { ...details, parent_id: finance.parentId })
+        : await db.rpc("reserve_job_document", details);
       if (reservation.error || typeof reservation.data !== "string") {
         setFeedback({ error: true, text: reservation.error?.code === "22023" ? reservation.error.message : "Upload could not start. Check your job assignment and try again." });
         return;
@@ -95,8 +100,9 @@ export function DocumentUpload({ jobId }: { jobId: number }) {
     <fieldset disabled={pending || Boolean(path)} className="grid gap-3 sm:grid-cols-2">
       <label className="erp-field">Category
         <select name="category" className="erp-input">
-          <option value="job_report">Job report</option>
-          <option value="job_support">Supporting document</option>
+          {(finance?.categories ?? [["job_report", "Job report"], ["job_support", "Supporting document"]]).map(([value, label]) =>
+            <option key={value} value={value}>{label}</option>
+          )}
         </select>
       </label>
       <label className="erp-field">File
