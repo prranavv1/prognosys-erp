@@ -4,13 +4,14 @@ import { Suspense } from "react";
 import { signOut } from "../../login/actions";
 import { createClient } from "../../../lib/supabase";
 import { CustomerDirectory, Engagements, JobEditor } from "../operations-pages";
+import { DocumentDirectory, EngineerDirectory, Instruments, JobReports, JobResources, JobTabs } from "../resource-pages";
 
 const management = [
   ["overview", "Overview"], ["jobs", "Jobs"], ["customers", "Customers"], ["people", "People"],
   ["instruments", "Instruments"], ["finance/invoices", "Invoices"], ["finance/expenses", "Expenses"],
   ["finance/receivables", "Receivables"], ["finance/pending-invoices", "Pending invoices"],
   ["reports/job-details", "Job details"], ["reports/job-summary", "Job summary"],
-  ["reports/payment-summary", "Payment summary"], ["administration", "Administration"],
+  ["reports/payment-summary", "Payment summary"], ["reports/job-files", "Report review"], ["administration", "Administration"],
 ] as const;
 const engineering = [["my-jobs", "My jobs"], ["documents", "Documents"], ["profile", "Profile"]] as const;
 
@@ -38,11 +39,16 @@ export default async function Workspace({ params, searchParams }: {
   const routes = profile.role === "admin" ? management : engineering;
   const { section } = await params;
   const selected = section?.join("/") ?? routes[0][0];
-  const operationsRoot = profile.role === "admin" && (section?.[0] === "jobs" || section?.[0] === "customers")
-    ? section[0] : null;
+  const manager = profile.role === "admin";
+  const root = section?.[0];
+  const operationsRoot = root && (manager ? ["jobs", "customers", "people", "instruments"].includes(root) : root === "my-jobs") ? root : null;
   const page = routes.find(([path]) => path === (operationsRoot ?? selected));
   if (!page) notFound();
-  if (operationsRoot === "jobs" && section && section.length > 2) notFound();
+  const jobNumber = section?.[1];
+  const jobTab = section?.[2];
+  if (operationsRoot === "jobs" && (section!.length > 3
+    || (jobTab && (jobNumber === "new" || !["resources", "reports"].includes(jobTab))))) notFound();
+  if (operationsRoot && ["people", "instruments", "my-jobs"].includes(operationsRoot) && section!.length > 2) notFound();
   const query = await searchParams;
 
   const showsJobs = selected === "my-jobs";
@@ -76,9 +82,21 @@ export default async function Workspace({ params, searchParams }: {
         <Suspense fallback={<p role="status" className="erp-panel text-slate-600">Loading workspace…</p>}>
         {operationsRoot === "customers" ? (
           <CustomerDirectory db={supabase} segments={section?.slice(1) ?? []} query={query} />
+        ) : operationsRoot === "people" ? (
+          <EngineerDirectory db={supabase} id={jobNumber} saved={query.saved} />
+        ) : operationsRoot === "instruments" ? (
+          <Instruments db={supabase} id={jobNumber} saved={query.saved} />
         ) : operationsRoot === "jobs" ? (
-          section?.[1] ? <JobEditor key={section[1]} db={supabase} keyValue={section[1]} query={query} />
-            : <Engagements db={supabase} query={query} />
+          jobNumber ? <>
+            {jobNumber !== "new" && <JobTabs jobNumber={jobNumber} active={jobTab ?? "overview"} />}
+            {jobTab === "resources" ? <JobResources db={supabase} jobNumber={jobNumber} saved={query.saved} />
+              : jobTab === "reports" ? <JobReports db={supabase} jobNumber={jobNumber} manager saved={query.saved} />
+              : <JobEditor key={jobNumber} db={supabase} keyValue={jobNumber} query={query} />}
+          </> : <Engagements db={supabase} query={query} />
+        ) : operationsRoot === "my-jobs" && jobNumber ? (
+          <JobReports db={supabase} jobNumber={jobNumber} manager={false} saved={query.saved} />
+        ) : selected === "documents" || selected === "reports/job-files" ? (
+          <DocumentDirectory db={supabase} manager={manager} />
         ) : <section className="rounded-xl border border-slate-200 bg-white p-6 text-slate-600">
           {jobs ? (
             jobs.error ? <p role="alert">Jobs could not be loaded. Please try again.</p>
@@ -86,7 +104,7 @@ export default async function Workspace({ params, searchParams }: {
               : <ul className="divide-y divide-slate-200">
                 {jobs.data.map((job) => (
                   <li key={job.id} className="grid gap-1 py-3 sm:grid-cols-3">
-                    <span className="font-semibold text-slate-900">{job.job_number}</span>
+                    <Link className="erp-link" href={`/workspace/my-jobs/${job.job_number}`}>{job.job_number}</Link>
                     <span>{job.work_status}</span>
                     <span>{job.report_status}</span>
                   </li>

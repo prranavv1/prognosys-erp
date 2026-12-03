@@ -2,28 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { createClient } from "../../lib/supabase";
+import { field, managementDatabase, validId } from "../../lib/operations-server";
 import { plantTypes, productServices, reportStatuses, transportModes, workStatuses } from "../../lib/operations";
 
 export type SaveResult = { error?: string };
-
-async function managementDatabase() {
-  const db = await createClient();
-  if (!db) return null;
-  const { data: auth } = await db.auth.getUser();
-  if (!auth.user) return null;
-  const { data: profile } = await db.from("profiles").select("role, active").eq("id", auth.user.id).maybeSingle();
-  return profile?.active && profile.role === "admin" ? db : null;
-}
-
-function field(form: FormData, name: string) {
-  const value = form.get(name);
-  return typeof value === "string" ? value.trim() : "";
-}
-
-function validId(value: string) {
-  return /^[1-9][0-9]{0,18}$/.test(value);
-}
 
 function uuid(value: string) {
   return /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
@@ -114,6 +96,7 @@ export async function saveJob(jobNumber: string | null, _previous: SaveResult, f
   };
   const request = jobNumber ? db.from("jobs").update(values).eq("job_number", jobNumber) : db.from("jobs").insert(values);
   const { data, error } = await request.select("job_number").maybeSingle();
+  if (error?.code === "22023") return { error: error.message };
   if (error || !data) return failure(error?.code, "A job with that number already exists.", "job");
   revalidatePath("/workspace");
   redirect(`/workspace/jobs/${data.job_number}?saved=${jobNumber ? "updated" : "created"}`);

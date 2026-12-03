@@ -14,19 +14,19 @@ type Engagement = {
   start_date: string; work_status: string; report_status: string;
 };
 
-function Panel({ children }: { children: ReactNode }) {
+export function Panel({ children }: { children: ReactNode }) {
   return <section className="erp-panel">{children}</section>;
 }
 
-function LoadError() {
+export function LoadError() {
   return <p role="alert" className="rounded-lg bg-red-50 p-4 text-red-800">Records could not be loaded. Refresh the page and try again.</p>;
 }
 
-function Notice({ children }: { children: ReactNode }) {
+export function Notice({ children }: { children: ReactNode }) {
   return <p role="status" className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-900">{children}</p>;
 }
 
-function Text({ label, name, value, type = "text", required, options }: {
+export function Text({ label, name, value, type = "text", required, options }: {
   label: string; name: string; value?: string | null; type?: string; required?: boolean; options?: string[];
 }) {
   const list = options ? `${name}-options` : undefined;
@@ -36,7 +36,7 @@ function Text({ label, name, value, type = "text", required, options }: {
   </label>;
 }
 
-function Select({ label, name, options, value, required }: {
+export function Select({ label, name, options, value, required }: {
   label: string; name: string; options: string[]; value?: string | null; required?: boolean;
 }) {
   return <label className="erp-field">{label}
@@ -220,7 +220,7 @@ export async function JobEditor({ db, keyValue, query }: { db: Database; keyValu
   const creating = keyValue === "new";
   const [directory, people, jobResult] = await Promise.all([
     readDirectory(db),
-    db.from("profiles").select("id, employee_name, active").order("employee_name").returns<Person[]>(),
+    db.from("profiles").select("id, employee_name, active, role").order("employee_name").returns<(Person & { role: string })[]>(),
     creating ? null : db.from("jobs").select("*").eq("job_number", keyValue).maybeSingle<Job>(),
   ]);
   if (directory.error || people.error || jobResult?.error) return <LoadError />;
@@ -252,7 +252,7 @@ export async function JobEditor({ db, keyValue, query }: { db: Database; keyValu
           <div className="grid gap-4 border-t border-slate-200 pt-4 sm:grid-cols-2">
             <Select label="Work status" name="work_status" options={workStatuses} value={job?.work_status ?? workStatuses[0]} required />
             <Select label="Report status" name="report_status" options={reportStatuses} value={job?.report_status ?? reportStatuses[0]} required />
-            <PersonSelect label="Lead engineer" name="lead_engineer_id" people={people.data ?? []} selected={job?.lead_engineer_id} />
+            <PersonSelect label="Lead engineer" name="lead_engineer_id" people={people.data?.filter(person => person.role !== "admin" || person.id === job?.lead_engineer_id) ?? []} selected={job?.lead_engineer_id} />
             <PersonSelect label="Report prepared by" name="report_prepared_by" people={people.data ?? []} selected={job?.report_prepared_by} />
             <PersonSelect label="Report reviewed by" name="report_reviewed_by" people={people.data ?? []} selected={job?.report_reviewed_by} />
           </div>

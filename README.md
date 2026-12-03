@@ -50,3 +50,19 @@ Apply [the Day 2 migration](supabase/migrations/202612020002_engagements.sql) in
 4. Sign out and sign in as `engineer@example.test`. Confirm **My jobs** shows the assigned job and that **Customers** and management job editing remain unavailable. To check direct access, open the first job's management edit URL saved in step 3 and confirm you get a page-not-found screen.
 
 The migration passed local PostgreSQL checks over Day 1 data for customer and site edits, unique job numbers, reopening edited jobs, search, active filtering, audit records, date validation, and engineer access boundaries. Live browser acceptance requires the migration and the two development accounts.
+
+## Day 3
+
+Apply [the Day 3 migration](supabase/migrations/202612020003_resources_and_documents.sql) once in the development project's SQL Editor. It adds resource allocation, report review and access rules for the private `job-documents` bucket.
+
+### Day 3 acceptance
+
+**Passed on 3 December 2026.** The project owner confirmed the live checklist, including engineer and inventory edits, assignment and return, persistent upload and download, report review, and access revocation. The production build, local database policy tests, and signed-out route checks also passed.
+
+1. As the manager, open **People**, edit the demo engineer's display name and confirm it persists. **People** manages existing engineering profiles. Account invitations, role changes and account deactivation are scheduled for Day 5.
+2. In **Instruments**, add a fictional Camera with a unique asset number and an available location. Edit it and refresh. Open a fictional job and select **Team & instruments**. Save a planned test, select an eligible supporting engineer if the project has one, and assign the camera. It should appear in the inventory as **In use**, with the job number and site. Open a second job and confirm the camera is unavailable there. Return it from the first job, enter a return location, and confirm it is available for assignment again. With two management tabs open before assignment, submitting the same instrument to both jobs should succeed once and show an assignment conflict in the other tab.
+3. Sign in as the assigned engineer. In **My jobs**, open the job and confirm its planned tests and instruments are visible. Upload a fictional PDF as **Job report**, and optionally upload a separate **Supporting document**. Files can be PDF, JPG, PNG, DOCX or XLSX up to 6 MB. Refresh, download the uploaded report from its history, and open it to confirm the contents. Mark reporting in progress and submit the report for review.
+4. As the manager, open **Report review**. Download the report, return it for revision, and confirm the engineer sees **Reporting In Progress**. Submit it again as the engineer, then approve it as the manager. Confirm **Report Completed**, the reviewer and finish date persist after refresh, and work status is unchanged.
+5. Copy the fictional job's engineer detail URL and its **Download** link. As the manager, remove the engineer's lead or supporting assignment. As that engineer, confirm the job and file disappear from **My jobs** and **Documents**. Open both copied URLs and confirm the app denies them. A signed-out visitor should also be unable to download the file. Restore the fictional assignment if you want to reuse it.
+
+Local PostgreSQL verification applied all three migrations and checked engineer edits, instrument allocation/return, duplicate allocation, document ownership and scope, metadata verification, discard and retry, report transitions, and access revocation. Live Storage file transfer and signed-in browser acceptance are tracked separately until the hosted migration and these checks run.

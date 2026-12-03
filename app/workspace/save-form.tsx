@@ -7,7 +7,7 @@ import type { SaveResult } from "./operations-actions";
 export function SaveForm({ action, label, children }: {
   action: (previous: SaveResult, form: FormData) => Promise<SaveResult>;
   label: string;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   const [state, submit, pending] = useActionState(action, {});
   return (
@@ -16,7 +16,7 @@ export function SaveForm({ action, label, children }: {
       const formData = new FormData(event.currentTarget);
       startTransition(() => submit(formData));
     }}>
-      <fieldset disabled={pending} className="grid min-w-0 gap-4">{children}</fieldset>
+      {children && <fieldset disabled={pending} className="grid min-w-0 gap-4">{children}</fieldset>}
       {state.error && <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">{state.error}</p>}
       <button disabled={pending} className="erp-primary justify-self-start">{pending ? "Saving…" : label}</button>
     </form>
