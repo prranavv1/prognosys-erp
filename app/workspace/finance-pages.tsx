@@ -11,7 +11,7 @@ import { LoadError, Notice, Panel, Select, Text } from "./operations-pages";
 import { documentColumns, DocumentHistory, type JobDocument } from "./resource-pages";
 import { SaveForm } from "./save-form";
 
-export type FinanceQuery = { job?: string; expense?: string; q?: string; page?: string; saved?: string };
+export type FinanceQuery = { job?: string; expense?: string; mode?: string; q?: string; page?: string; saved?: string };
 type JobContext = {
   job_id: number; job_number: string; customer_name: string; site_name: string; state: string; country: string;
   start_date: string; finish_date: string | null; report_finish_date: string | null; product_service: string;
@@ -34,6 +34,21 @@ type Awaiting = JobContext & { quote_amount: number | null; days_since_finish: n
 const pageSize = 25;
 const invoiceHref = (id: number) => `/workspace/finance/invoices/${id}`;
 const jobFinanceHref = (job: string) => `/workspace/jobs/${job}/finance`;
+
+function FinanceIntro({ kind }: { kind: "issued" | "awaiting" | "receivable" }) {
+  const content = {
+    issued: ["Issued invoices", "Open a job to create an invoice, or select an issued invoice to record payments."],
+    awaiting: ["Invoicing queue", "Track completed work awaiting an invoice and issued invoices still awaiting payment."],
+    receivable: ["Collections", "Track balances on issued invoices. Age starts on the invoice date. Overdue days start after the due date."],
+  }[kind];
+  return <section className={`finance-intro finance-${kind}`}><h2 className="font-semibold">{content[0]}</h2>
+    <p className="mt-1 text-sm">{content[1]}</p></section>;
+}
+
+function PaymentStatus({ value }: { value: string }) {
+  return <span className={`status-pill ${value === "Paid (Payment Done)" ? "status-green"
+    : value === "Partially Paid" ? "status-indigo" : "status-amber"}`}>{value}</span>;
+}
 
 function Summary({ job }: { job: JobContext }) {
   return <Panel>
@@ -133,7 +148,7 @@ function InvoiceList({ invoices }: { invoices: Invoice[] }) {
     {invoices.map(invoice => <li key={invoice.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
       <div><Link className="erp-link" href={invoiceHref(invoice.id)}>{invoice.invoice_number}</Link>
         <p className="text-sm text-slate-600">Job {invoice.job_number} · {invoice.customer_name} · {invoice.invoice_date}</p></div>
-      <div className="text-sm tabular-nums"><p>{invoice.payment_status}</p><p>{money(invoice.outstanding)} outstanding</p></div>
+      <div className="text-sm tabular-nums"><PaymentStatus value={invoice.payment_status} /><p className="mt-1">{money(invoice.outstanding)} outstanding</p></div>
     </li>)}
   </ul>;
 }
@@ -220,6 +235,7 @@ export async function InvoiceDirectory({ db, query }: { db: Database; query: Fin
     .limit(25).returns<Invoice[]>();
   if (invoices.error) return <LoadError />;
   return <div className="grid gap-4">
+    <FinanceIntro kind="issued" />
     <JobPicker db={db} mode="invoices" query={query} />
     <Panel><h2 className="erp-title mb-3">Recent invoices</h2>
       {invoices.data.length ? <InvoiceList invoices={invoices.data} /> : <p className="text-slate-600">No invoices yet.</p>}
@@ -241,24 +257,32 @@ export async function Expenses({ db, query }: { db: Database; query: FinanceQuer
   if (rows.error || people.error) return <LoadError />;
   const expense = query.expense ? rows.data.find(row => String(row.id) === query.expense) : undefined;
   if (query.expense && !expense) notFound();
+  const editing = Boolean(expense) && query.mode === "edit";
+  const creating = !expense && query.mode === "new";
+  const viewingReceipts = Boolean(expense) && query.mode === "receipts";
   return <div className="grid gap-4">
     <div className="flex flex-wrap gap-3"><Link className="erp-link" href="/workspace/finance/expenses">Find another job</Link>
       <Link className="erp-link" href={jobFinanceHref(job.job_number)}>Job finance</Link></div>
     <Summary job={job} />
     {query.saved === "expense" && <Notice>Expense saved.</Notice>}
     {query.saved === "removed" && <Notice>Expense removed.</Notice>}
-    <Panel><h2 className="erp-title mb-3">Job expenses</h2>
+    <Panel><header className="mb-3 flex flex-wrap items-center justify-between gap-3">
+      <h2 className="erp-title">Job expenses</h2>
+      <Link className="erp-primary" href={`${base}&mode=new`}>Add expense</Link>
+    </header>
       {rows.data.length ? <ul className="divide-y divide-slate-200">
         {rows.data.map(row => <li key={row.id} className="flex flex-wrap justify-between gap-3 py-3">
           <div><p className="font-semibold">{row.expense_type} · {money(row.amount)}</p><p className="text-sm text-slate-600">{row.expense_date} · {row.payment_status}</p></div>
-          <Link className="erp-secondary" href={`${base}&expense=${row.id}`}>Edit and view receipts</Link>
+          <div className="flex flex-wrap gap-2">
+            <Link className="erp-secondary" href={`${base}&expense=${row.id}&mode=edit`}>Edit</Link>
+            <Link className="erp-secondary" href={`${base}&expense=${row.id}&mode=receipts`}>View Receipts</Link>
+          </div>
         </li>)}
       </ul> : <p className="text-slate-600">No expenses for this job.</p>}
     </Panel>
-    <Panel>
-      <header className="mb-4 flex flex-wrap items-center justify-between gap-2"><h2 className="erp-title">{expense ? "Edit expense" : "Add expense"}</h2>
-        {expense && <Link className="erp-link" href={base}>Add another expense</Link>}</header>
-      <SaveForm key={expense?.id ?? "new"} action={saveExpense.bind(null, job.job_id, job.job_number, expense?.id ?? null)} label="Save expense">
+    {(creating || editing) && <Panel>
+      <h2 className="erp-title mb-4">{editing ? "Edit expense" : "Add expense"}</h2>
+      <SaveForm key={expense?.id ?? "new"} action={saveExpense.bind(null, job.job_id, job.job_number, expense?.id ?? null)} label="Save expense" cancelHref={base}>
         <div className="grid gap-3 sm:grid-cols-2">
           <Select name="expense_type" label="Expense type" options={expenseTypes} value={expense?.expense_type} required />
           <Amount name="amount" label="Amount (INR)" value={expense?.amount} required />
@@ -278,8 +302,11 @@ export async function Expenses({ db, query }: { db: Database; query: FinanceQuer
         <p className="my-2 text-sm text-slate-600">This removes the expense from the active list and keeps its receipts for audit history.</p>
         <SaveForm action={removeExpense.bind(null, job.job_id, job.job_number, expense.id)} label="Confirm removal" />
       </details>}
-    </Panel>
-    {expense && <Panel><h2 className="erp-title mb-4">Expense receipts</h2>
+    </Panel>}
+    {viewingReceipts && expense && <Panel><header className="mb-4 flex flex-wrap items-center justify-between gap-2">
+      <h2 className="erp-title">Receipts · {expense.expense_type} · {money(expense.amount)}</h2>
+      <Link className="erp-secondary" href={base}>Close receipts</Link>
+    </header>
       <FinanceDocuments db={db} jobId={job.job_id} parentId={expense.id} categories={[["receipt", "Expense receipt"]]} />
     </Panel>}
   </div>;
@@ -323,6 +350,7 @@ export async function FinanceQueue({ db, pending, query }: { db: Database; pendi
   if (!pending && (outstanding.error || aged30?.error || aged60?.error)) return <LoadError />;
   const totalPages = Math.ceil(Math.max(outstanding.count ?? 0, awaiting?.count ?? 0) / pageSize);
   return <div className="grid gap-4">
+    <FinanceIntro kind={pending ? "awaiting" : "receivable"} />
     {query.saved === "remarks" && <Notice>Remarks saved.</Notice>}
     {!pending && <div className="grid gap-3 sm:grid-cols-3">
       {[[ "Outstanding invoices", outstanding.count], ["Invoice age 30+ days", aged30?.count], ["Invoice age 60+ days", aged60?.count]].map(([label, count]) =>
@@ -362,7 +390,7 @@ export async function FinanceQueue({ db, pending, query }: { db: Database; pendi
           <td className={queueCell}>{row.invoice_date}<br />{row.due_date ?? "—"}</td>
           <td className={queueCell}>{money(row.gross_amount)}<br /><span className="font-semibold">{money(row.outstanding)}</span></td>
           {pending && <td className={queueCell}>{money(row.quote_amount)}</td>}
-          <td className={queueCell}>{row.payment_status}<br />{row.invoice_age} days old{row.overdue_days ? ` · ${row.overdue_days} days overdue` : ""}</td>
+          <td className={queueCell}><PaymentStatus value={row.payment_status} /><p className="mt-1">{row.invoice_age} days old{row.overdue_days ? ` · ${row.overdue_days} days overdue` : ""}</p></td>
           <td className={queueCell}><QueueRemarks id={row.id} awaiting={false} back={back} value={row.remarks} /></td>
         </tr>)}</tbody>
       </table></div> : <p className="text-slate-600">No outstanding invoices on this page.</p>}

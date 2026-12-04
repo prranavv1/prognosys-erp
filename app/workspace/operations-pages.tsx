@@ -218,10 +218,11 @@ export async function Engagements({ db, query }: { db: Database; query: Query })
 export async function JobEditor({ db, keyValue, query }: { db: Database; keyValue: string; query: Query }) {
   if (keyValue !== "new" && !/^\d{7,23}$/.test(keyValue)) notFound();
   const creating = keyValue === "new";
-  const [directory, people, jobResult] = await Promise.all([
+  const [directory, people, jobResult, catalog] = await Promise.all([
     readDirectory(db),
     db.from("profiles").select("id, employee_name, active, role").order("employee_name").returns<(Person & { role: string })[]>(),
     creating ? null : db.from("jobs").select("*").eq("job_number", keyValue).maybeSingle<Job>(),
+    db.from("vehicles").select("name").eq("active", true).order("name"),
   ]);
   if (directory.error || people.error || jobResult?.error) return <LoadError />;
   if (!creating && !jobResult?.data) notFound();
@@ -242,7 +243,7 @@ export async function JobEditor({ db, keyValue, query }: { db: Database; keyValu
             <Text label="Finish date" name="finish_date" type="date" value={job?.finish_date} />
             <Text label="Report finish date" name="report_finish_date" type="date" value={job?.report_finish_date} />
             <Select label="Transport mode" name="transport_mode" options={transportModes} value={job?.transport_mode} />
-            <Text label="Vehicle details" name="vehicle_details" options={vehicles} value={job?.vehicle_details} />
+            <Text label="Vehicle details" name="vehicle_details" options={catalog.error ? vehicles : catalog.data.map(row => row.name)} value={job?.vehicle_details} />
             <label className="erp-field">Driver accompanied
               <select className="erp-input" name="driver_accompanied" defaultValue={job?.driver_accompanied == null ? "" : job.driver_accompanied ? "yes" : "no"}>
                 <option value="">None selected</option><option value="yes">Yes</option><option value="no">No</option>

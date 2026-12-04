@@ -22,7 +22,7 @@ const reportColumns = "id,job_number,lead_engineer_id,work_status,report_status,
 export function JobTabs({ jobNumber, active }: { jobNumber: string; active: string }) {
   const base = `/workspace/jobs/${jobNumber}`;
   return <nav aria-label="Job sections" className="mb-5 flex flex-wrap gap-2">
-    {[["overview", "Overview", base], ["resources", "Team & instruments", base + "/resources"], ["reports", "Reports & files", base + "/reports"], ["finance", "Finance", base + "/finance"]].map(([key, label, href]) =>
+    {[["overview", "Overview", base], ["resources", "Team & instruments", base + "/resources"], ["reports", "Reports & files", base + "/reports"], ["finance", "Finance", base + "/finance"], ["activity", "Activity", base + "/activity"]].map(([key, label, href]) =>
       <Link key={key} href={href} aria-current={active === key ? "page" : undefined} className={active === key ? "erp-tab-active" : "erp-secondary"}>{label}</Link>
     )}
   </nav>;
@@ -121,6 +121,28 @@ async function readJob(db: Database, jobNumber: string) {
   const result = await db.from("jobs").select(reportColumns).eq("job_number", jobNumber).maybeSingle<ReportJob>();
   if (!result.error && !result.data) notFound();
   return result;
+}
+
+export async function JobActivity({ db, jobNumber }: { db: Database; jobNumber: string }) {
+  const job = await readJob(db, jobNumber);
+  if (job.error || !job.data) return <LoadError />;
+  const id = job.data.id;
+  const events = await db.from("audit_events").select("id,operation,entity,occurred_at,summary,profiles(employee_name)")
+    .or(`and(entity.eq.jobs,summary.eq.Record ID ${id}),and(entity.in.(job_resources,job_commercial_details),summary.eq.Job ID ${id}),and(entity.in.(job_assets,documents),summary.like.* job ${id})`)
+    .order("occurred_at", { ascending: false }).order("id", { ascending: false }).limit(50)
+    .returns<{ id: number; operation: string; entity: string; occurred_at: string; summary: string; profiles: { employee_name: string } | null }[]>();
+  if (events.error) return <LoadError />;
+  const labels: Record<string, string> = { jobs: "Job", job_resources: "Team and tests", job_commercial_details: "Quote and PO", job_assets: "Instrument", documents: "Document" };
+  const date = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
+  return <Panel><h2 className="erp-title mb-3">Recent activity · {jobNumber}</h2>
+    {events.data.length ? <ul className="divide-y divide-slate-200">
+      {events.data.map(event => <li key={event.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+        <div><p className="font-semibold">{labels[event.entity]} <span className="capitalize text-slate-600">{event.operation}</span></p>
+          <p className="text-sm text-slate-600">{event.profiles?.employee_name ?? "System"} · {event.summary}</p></div>
+        <time className="text-sm text-slate-600" dateTime={event.occurred_at}>{date.format(new Date(event.occurred_at))}</time>
+      </li>)}
+    </ul> : <p className="text-slate-600">No recorded activity for this job.</p>}
+  </Panel>;
 }
 
 export async function JobResources({ db, jobNumber, saved }: { db: Database; jobNumber: string; saved?: string }) {

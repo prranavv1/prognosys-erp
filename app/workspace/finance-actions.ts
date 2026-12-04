@@ -83,7 +83,7 @@ export async function saveExpense(job: number, jobNumber: string, id: number | n
     : db.from("expenses").insert({ job_id: job, ...values });
   const { data, error } = await request.select("id").maybeSingle();
   if (!data || error) return failure(error);
-  saved(`/workspace/finance/expenses?job=${jobNumber}&expense=${data.id}`, "expense");
+  saved(`/workspace/finance/expenses?job=${jobNumber}`, "expense");
 }
 
 export async function removeExpense(job: number, jobNumber: string, expense: number, _previous: unknown, _form: FormData) {

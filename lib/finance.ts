@@ -4,7 +4,14 @@ export const expenseStatuses = ["Not Paid", "In Process", "Payment Done"];
 const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
 
 export function money(value: number | string | null) {
-  return value == null ? "—" : inr.format(Number(value));
+  if (value == null) return "—";
+  if (typeof value === "number") return inr.format(value);
+  const parts = /^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(value);
+  if (!parts) return "—";
+  const [, sign, integer, fraction = ""] = parts;
+  return sign + inr.formatToParts(BigInt(integer)).map(part =>
+    part.type === "fraction" ? fraction.padEnd(2, "0") : part.value
+  ).join("");
 }
 
 export function paise(value: string) {

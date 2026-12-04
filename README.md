@@ -83,3 +83,30 @@ Apply [the Day 4 migration](supabase/migrations/202612030004_finance.sql) once i
 6. Copy the job finance URL, invoice URL and receipt download link. Sign in as an engineer assigned to the job. Open each copied link and confirm access is denied. **My jobs** and engineering documents should still work for the assigned job.
 
 The local PostgreSQL checks cover the upgrade over Days 1–3, exact decimal balances, payment retry protection, overpayment rejection, queue changes, aging, financial attachment metadata and access rules. Signed-in browser workflows and live file transfers still require the hosted migration and acceptance checks above.
+
+## Day 5
+
+Run [the Day 5 migration](supabase/migrations/202612030005_reports_and_administration.sql) once in the development project's SQL Editor after Day 4. The dashboard and all reports query PostgreSQL under the signed-in account.
+
+For **Administration → Create account**, copy the project's secret API key from **Settings → API Keys** in Supabase into the `SUPABASE_SECRET_KEY` line in your local `.env.local`, then restart the ERP. Keep this value on the server and out of Git and chat. Existing accounts, role changes, and reports work without this key. An account is created privately with an initial password and no invitation email. Share it through your team's approved channel.
+
+### Day 5 acceptance
+
+**Confirmed on 4 December 2026.** The owner verified live dashboards, reports, expense controls, account creation and deactivation. CSV files downloaded but did not open in Excel. Day 6 replaces those downloads with native workbooks.
+
+1. As management, open **Overview**. Compare active jobs, pending reports, and instrument availability with their lists. Compare outstanding payments against Receivables. Record a small payment on an existing fictional invoice, refresh Overview, and confirm the outstanding amount decreases by that payment and the monthly received amount increases. Verify billed revenue does not change.
+2. In **Job summary**, select a year containing test work. Verify all 12 months appear and the totals agree with job start and finish dates. In **Payment summary**, confirm billed and received amounts appear in the months of invoice issue and payment, respectively. Compare unpaid balances to Receivables, taking the report's invoice-year filter into account. Awaiting-invoice estimates are separate from billed revenue.
+3. In **Job details**, set both invoice dates and a payment status. Open the result's invoice and compare amounts and dates. Export this report and both summaries and open the CSV files in Excel. The detail export should match the filter across all pages.
+4. Under **Administration**, create a fictional engineer. Use that account in another browser profile and confirm the ERP starts at **My jobs**. Change the fictional account's role, verify its workspace after refresh, then deactivate it and verify access is removed. The historical profile is retained. As an engineer, open a copied finance, report, or export URL and confirm access is denied.
+5. Reopen a prior job and expense. Confirm the expense list opens without a form, **Edit** opens **Save expense** and **Cancel**, and **View Receipts** opens its own upload and download panel. Check Invoices, Pending invoices, and Receivables on a narrow browser window. Check that job editing, tool allocation, report upload and review, and invoice payment still work.
+
+The local SQL checks cover report totals and event dates, year and status filters, zero months, dashboard drill-down data, account authorization, and engineer access. Live authenticated acceptance needs the hosted migration and the browser checks above.
+
+## Day 6
+
+- [Specification and legacy audit](docs/release-audit.md)
+- [Vercel account setup and pilot checklist](docs/pilot-release.md)
+- [Database and private file backup and recovery](docs/backup-recovery.md)
+- [Read-only hosted database access check](supabase/day6_verify_live.sql)
+
+The reports now download `.xlsx` workbooks. Apply the vehicle catalog migration in the development project, then open all three exports in desktop Excel and complete the fictional pilot checklist before adding company records.
